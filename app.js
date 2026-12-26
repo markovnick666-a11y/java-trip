@@ -14,7 +14,7 @@ const st = Object.assign({ add: {}, off: {}, swap: {}, done: {}, runs: {}, hist:
 let tab = 'now', view = null, changes = [], gps = null, watch = null, map = null, install = null;
 function read(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }
 function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
-const save = () => write(KEY, st);
+const save = () => { st.u = Date.now(); write(KEY, st); later(20000); };
 const snap = () => JSON.stringify({ done: st.done, runs: st.runs, off: st.off, swap: st.swap, add: st.add });
 const remember = () => { st.hist = [...st.hist, snap()].slice(-12); };
 const undo = () => { const x = st.hist.pop(); if (x) Object.assign(st, JSON.parse(x)); changes = []; save(); render(); };
@@ -148,7 +148,9 @@ function openStop(key) {
   if (!$('#sheet').open) $('#sheet').showModal(); $('#sheet').scrollTop = 0;
 }
 function openInfo() {
+  if (!cloud.user) auth().catch(() => {});
   $('#sheet').innerHTML = `<div class="sheet"><div style="display:flex;justify-content:space-between;gap:12px"><h2 class="big">О поездке</h2><button class="round" data-close aria-label="Закрыть">${ICON.close}</button></div>
+  <h3>Аккаунт</h3>${ACC()}
   <p>Нажми «Едем», когда трогаешься: приложение запомнит время и покажет карту, скорость и остаток пути. На месте нажми «Я на месте». Если опаздываешь, точка заменится запасной или выпадет, а время остальных сдвинется.</p>
   <p><b>На экране машины.</b> Подключи телефон к Android Auto, потом нажми «Навигатор» или «Весь день в навигатор»: маршрут поведёт Google Maps. Вернись в приложение на телефоне, чтобы видеть приборы и слушать гида. Само приложение остаётся на телефоне, отмечайся в нём на стоянке. Если план изменился, запусти навигатор заново.</p>
   <p><b>Голосовой гид.</b> «Расскажи» назовёт время до точки, места впереди и историю того, что рядом. Возле интересного места в углу появится подсказка. С режимом «Сам» он начнёт говорить без нажатия. Держи приложение открытым на экране телефона: свёрнутое не видит, где ты, и не считает поездку.</p>
@@ -211,7 +213,9 @@ document.addEventListener('click', e => {
   else if ('hush' in d) { if (hint) hush.add(hint.n); hint = null; paintHint(); }
   else if ('auto' in d) { auto = !auto; write('java-trip-auto', { on: auto }); render(); if (auto) { track(true); lookAround(); } toast(auto ? 'Буду сам рассказывать рядом с интересными местами' : 'Рассказываю только по нажатию'); }
   else if ('note' in d) openNote(d.note);
-  else if (d.delnote) { log.notes = log.notes.filter(n => n.id !== d.delnote); saveLog(); $('#sheet').close(); render(); toast('Запись удалена'); }
+  else if (d.delnote) { log.notes = log.notes.filter(n => n.id !== d.delnote); (log.gone ||= {})[d.delnote] = Date.now(); saveLog(); $('#sheet').close(); render(); toast('Запись удалена'); }
+  else if ('login' in d) login();
+  else if ('logout' in d) logout();
   else if ('backup' in d) backup();
   else if ('gpx' in d) gpx();
   else if ('whole' in d) whole();

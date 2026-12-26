@@ -1,6 +1,6 @@
 // Журнал: дни по GPS, расходы и одометр. Всё хранится в телефоне
 let log = Object.assign({ days: {}, notes: [] }, read('java-trip-log'));
-const saveLog = () => write('java-trip-log', log);
+const saveLog = () => { write('java-trip-log', log); later(); };
 const KINDS = ['Топливо', 'Еда', 'Отель', 'Билеты', 'Машина', 'Другое'];
 const rub = n => Number(n || 0).toLocaleString('ru-RU') + ' Rp', k1 = n => n < 10 ? n.toFixed(1).replace('.', ',') : Math.round(n).toLocaleString('ru-RU');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -14,12 +14,14 @@ function trackPic(p) {
   return `<svg class="tr" viewBox="0 0 100 100" aria-hidden="true"><path d="M${p.map((q, k) => k % n && k < p.length - 1 ? '' : `${((X[k] - x0) * s + 6).toFixed(1)} ${((Y[k] - y0) * s + 6).toFixed(1)}`).filter(Boolean).join('L')}"/></svg>`;
 }
 const LOG = () => {
+  if (!cloud.user) auth().catch(() => {});   // окно входа должно открыться сразу по нажатию
   const ds = Object.entries(log.days).filter(([d, x]) => x.km >= .1 || log.notes.some(n => tzDay(n.t) === +d)).map(([d]) => +d);
   for (const n of log.notes) if (!ds.includes(tzDay(n.t))) ds.push(tzDay(n.t));
   for (const [k, t] of Object.entries(st.done)) if (!ds.includes(tzDay(t))) ds.push(tzDay(t));
   ds.sort((a, b) => b - a);
   const all = Object.values(log.days), sum = f => all.reduce((a, x) => a + (f(x) || 0), 0), odo = odoKm(), money = log.notes.reduce((a, n) => a + (n.sum || 0), 0), top = Math.max(-1, ...all.map(x => x.top ?? -1));
   return `<div class="wrap top"><h1 class="big">Журнал</h1>
+  ${ACC()}
   <div class="sum">${tile('Проехал', k1(sum(x => x.km)), ' км', odo ? `<small>по одометру ${odo.toLocaleString('ru-RU')} км</small>` : '')}${tile('В движении', span(sum(x => x.move) / 60))}${tile('Потратил', money >= 1e6 ? (money / 1e6).toFixed(1).replace('.', ',') : Math.round(money / 1e3), money >= 1e6 ? ' млн' : ' тыс.', '<small>рупий</small>')}${tile('Выше всего', top >= 0 ? Math.round(top).toLocaleString('ru-RU') : '–', ' м')}</div>
   <button class="btn go" data-note>Добавить запись</button>
   ${ds.map(d => { const x = log.days[d] || { km: 0, move: 0, max: 0, pts: [] }, ns = log.notes.filter(n => tzDay(n.t) === d), dn = Object.entries(st.done).filter(([k, t]) => tzDay(t) === d).sort((a, b) => a[1] - b[1]);
@@ -28,7 +30,7 @@ const LOG = () => {
     ${dn.length ? `<ul>${dn.map(([k, t]) => { const s = S[st.swap[k] ? S[k.slice(1)].alt : k.slice(1)]; return `<li><b>${clock(t, s.off)}</b> ${s.name}</li>`; }).join('')}</ul>` : ''}
     ${ns.map(n => `<button class="nt" data-note="${n.id}"><span><b>${n.k}</b>${n.txt ? ' ' + esc(n.txt) : ''}${n.odo ? `<small>одометр ${n.odo.toLocaleString('ru-RU')} км</small>` : ''}</span><b>${n.sum ? rub(n.sum) : ''}</b></button>`).join('')}</section>`; }).join('') || '<p class="state">Журнал пока пуст. Нажми «Едем» перед выездом, и километры начнут записываться сами. Расходы и показания одометра можно добавить уже сейчас.</p>'}
   <div class="tools"><button class="btn" data-backup>Сохранить копию журнала</button><button class="btn" data-gpx>Выгрузить трек GPX</button><label class="btn">Восстановить из копии<input type="file" accept=".json,application/json" id="restore" hidden></label></div>
-  <p class="mut fine">Журнал хранится только в этом телефоне. Километры считаются по GPS, пока приложение открыто. Чтобы знать точный пробег, запиши одометр в начале и в конце.</p></div>`;
+  <p class="mut fine">${cloud.user ? 'Журнал хранится в телефоне и в твоём облаке.' : 'Сейчас журнал хранится только в этом телефоне. Войди через Google, и он сохранится в облаке.'} Километры считаются по GPS, пока приложение открыто. Чтобы знать точный пробег, запиши одометр в начале и в конце.</p></div>`;
 };
 function openNote(id) {
   const n = log.notes.find(x => x.id === id) || { k: 'Топливо' };
@@ -46,7 +48,7 @@ document.addEventListener('submit', e => {
   const n = { k: f.get('k'), sum: num('sum'), odo: num('odo'), txt: String(f.get('txt')).trim() };
   if (!n.sum && !n.odo && !n.txt) { toast('Впиши сумму, одометр или заметку'); return; }
   const old = log.notes.find(x => x.id === id);
-  if (old) Object.assign(old, n); else log.notes.push({ id: Date.now().toString(36), t: Date.now(), ...n });
+  if (old) Object.assign(old, n, { m: Date.now() }); else log.notes.push({ id: Date.now().toString(36), t: Date.now(), ...n });
   log.notes.sort((a, b) => a.t - b.t); saveLog(); $('#sheet').close(); render(); toast('Записал');
 });
 async function give(name, type, text) {   // «Поделиться» на телефоне, иначе обычная загрузка
