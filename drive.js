@@ -76,7 +76,7 @@ const DRIVE = () => `<div id="drive"><div class="dm"><div id="dmap"></div><div c
   <button class="btn" data-undo>Отменить выезд</button></div></div>`;
 const tile = (n, v, u = '', x = '') => `<div class="tl"><small>${n}</small><b class="big">${v}<i>${u}</i></b>${x}</div>`;
 function spark(a) { if (a.length < 3) return ''; const y = a.map(p => p[1]), lo = Math.min(...y), hi = Math.max(lo + 20, ...y); return `<svg class="sp" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path d="M${y.map((q, k) => `${(k / (y.length - 1) * 100).toFixed(1)} ${(22 - (q - lo) / (hi - lo) * 20).toFixed(1)}`).join('L')}"/></svg>`; }
-const winds = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'], wind = d => winds[Math.round(d / 45) % 8];
+const sides = ['север', 'северо-восток', 'восток', 'юго-восток', 'юг', 'юго-запад', 'запад', 'северо-запад'];
 function drive() {
   if (!$('#drive')) { dropDrive(); $('#view').innerHTML = DRIVE(); follow = true; startDrive(); route(); }
   const v = see(), { s, k, left, part } = DR(v), f = fix && freshGps() ? fix : null, off = s.off, sun = sunset(f?.at || s.at, Date.now());
@@ -89,9 +89,9 @@ function drive() {
   const okRide = ride.i === v.i && ride.day === tzDay(Date.now()), R = okRide ? ride : { km: 0, move: 0, max: 0, alts: [], top: null };
   const h = here.t && Date.now() - here.t < 108e5 ? Math.floor((Date.now() / 1000 - here.h0) / 3600) : -1, p0 = here.p?.[h], p1 = here.p?.[h + 2], up = p1 - p0;
   const light = Math.round((sun - Date.now()) / MIN);
-  put('#tiles', tile('Высота', f?.alt != null ? Math.round(f.alt) : '–', ' м', spark(R.alts)) + tile('Курс', f ? wind(f.head) : '–', f ? ` ${Math.round(f.head)}°` : '') + tile('Проехал', R.km < 10 ? R.km.toFixed(1).replace('.', ',') : Math.round(R.km), ' км')
+  put('#tiles', tile('Высота', f?.alt != null ? Math.round(f.alt) : '–', ' м', spark(R.alts)) + tile('Курс', f ? Math.round(f.head) % 360 : '–', '°', f ? `<small>${sides[Math.round(f.head / 45) % 8]}</small>` : '') + tile('Проехал', R.km < 10 ? R.km.toFixed(1).replace('.', ',') : Math.round(R.km), ' км')
     + tile('Средняя', R.move > 60 ? Math.round(R.km / R.move * 3600) : '–', ' км/ч') + tile('Максимум', R.max ? Math.round(R.max) : '–', ' км/ч') + tile('В движении', span(R.move / 60))
-    + tile('Дождь', p0 != null ? p0 : '–', '%', p0 != null && p1 != null ? `<small>${up > 9 ? '↗ усилится' : up < -9 ? '↘ стихнет' : '→ без перемен'}</small>` : '') + tile('Снаружи', h >= 0 ? here.c : '–', '°', h >= 0 ? `<small>ветер ${wind(here.dir)}, ${here.w} км/ч</small>` : '') + tile('Закат', clock(sun, off), '', light > 0 && light < 600 ? `<small>через ${span(light)}</small>` : ''));
+    + tile('Дождь', p0 != null ? p0 : '–', '%', p0 != null && p1 != null ? `<small>${up > 9 ? '↗ усилится' : up < -9 ? '↘ стихнет' : '→ без перемен'}</small>` : '') + tile('Снаружи', h >= 0 ? here.c : '–', '°', h >= 0 ? `<small>ветер ${here.w} км/ч</small>` : '') + tile('Закат', clock(sun, off), '', light > 0 && light < 600 ? `<small>через ${span(light)}</small>` : ''));
   if (f && dmap) {
     if (dpin) dpin.setLngLat([f.at[1], f.at[0]]).setRotation(f.head);
     if (follow) dmap.easeTo({ center: [f.at[1], f.at[0]], bearing: f.head, pitch: 50, zoom: f.v > 70 ? 13.4 : f.v > 35 ? 14.3 : 15.3, duration: 900, easing: x => x, padding: { top: Math.round($('#dmap').clientHeight * .35), bottom: 0, left: 0, right: 0 } });
