@@ -1,7 +1,7 @@
-const V = 'v10', SHELL = 'shell-' + V, MEDIA = 'media-2';
-const FILES = ['./', 'index.html', 'app.css', 'data.js', 'plan.js', 'app.js', 'guide.js', 'drive.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'fonts/text-cyrillic.woff2', 'fonts/text-latin.woff2', 'fonts/cond-cyrillic.woff2', 'fonts/cond-latin.woff2', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css'];
+const V = 'v11', SHELL = 'shell-' + V, MEDIA = 'media-2';
+const FILES = ['./', 'index.html', 'app.css', 'data.js', 'plan.js', 'app.js', 'guide.js', 'log.js', 'drive.js', 'manifest.webmanifest', 'icons/icon-192.png?2', 'icons/icon-512.png?2', 'fonts/text-cyrillic.woff2', 'fonts/text-latin.woff2', 'fonts/cond-cyrillic.woff2', 'fonts/cond-latin.woff2', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== SHELL && n !== MEDIA).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => /^(shell|media)-/.test(n) && n !== SHELL && n !== MEDIA).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 // фото: не больше двух запросов сразу, на отказ сервера повтор с паузой
 let busy = 0; const line = [], going = {};
 const queued = url => going[url] ? going[url].then(x => x.clone()) : (going[url] = (async () => {

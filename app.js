@@ -3,6 +3,7 @@ const svg = (d, box = 24, extra = '') => `<svg viewBox="0 0 ${box} ${box}" aria-
 const ICON = {
   now: svg('<path d="M12 3 5 20l7-4 7 4z"/>'), list: svg('<path d="M9 3 6 21M15 3l3 18M12 4v3M12 11v3M12 18v2"/>'), map: svg('<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),
   arrow: svg('<path d="M24 4 9 21h9v23h12V21h9z" fill="currentColor" stroke="none"/>', 48), close: svg('<path d="M6 6l12 12M18 6 6 18"/>'), info: svg('<path d="M5 7h14M5 12h14M5 17h9"/>'),
+  log: svg('<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M11.5 8h4M11.5 12h4"/>'),
   voice: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
   phone: svg('<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>'), check: svg('<path d="m5 13 4 4L19 7" stroke-width="3"/>'), gps: svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),
   road: svg('<path d="M4 15h16l-2 4H6zM7 15V9h9l2 6M10 9V5h3v4"/>'), sight: svg('<path d="m3 19 6-11 4 6 2-3 6 8z"/>'), food: svg('<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-3 10h3"/>'), hotel: svg('<path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/>'), service: svg('<path d="M14 6a5 5 0 0 1 6-1l-3 3 2 2 3-3a5 5 0 0 1-7 6l-8 8-3-3 8-8a5 5 0 0 1 2-4z"/>'), mall: svg('<path d="M5 8h14l1 13H4zM9 11V6a3 3 0 0 1 6 0v5"/>'),
@@ -126,7 +127,7 @@ function render(quiet) {
   if (inDrive()) { drive(); return; }
   dropDrive();
   const keep = [...document.querySelectorAll('.days,.rail')].map(e => e.scrollLeft);
-  $('#view').innerHTML = tab === 'now' ? NOW() : LIST();
+  $('#view').innerHTML = tab === 'now' ? NOW() : tab === 'log' ? LOG() : LIST();
   document.querySelectorAll('.days,.rail').forEach((e, k) => { if (keep[k]) e.scrollLeft = keep[k]; });
 }
 
@@ -209,6 +210,10 @@ document.addEventListener('click', e => {
   else if (d.tale) { shut(); tellTale(TALES[+d.tale]); }
   else if ('hush' in d) { if (hint) hush.add(hint.n); hint = null; paintHint(); }
   else if ('auto' in d) { auto = !auto; write('java-trip-auto', { on: auto }); render(); if (auto) { track(true); lookAround(); } toast(auto ? 'Буду сам рассказывать рядом с интересными местами' : 'Рассказываю только по нажатию'); }
+  else if ('note' in d) openNote(d.note);
+  else if (d.delnote) { log.notes = log.notes.filter(n => n.id !== d.delnote); saveLog(); $('#sheet').close(); render(); toast('Запись удалена'); }
+  else if ('backup' in d) backup();
+  else if ('gpx' in d) gpx();
   else if ('whole' in d) whole();
   else if ('follow' in d) { follow = true; if (freshGps()) drive(); else { track(true); toast('Жду GPS'); } }
   else if ('video' in d) { if (freshGps() && fix?.v > 5) { e.preventDefault(); toast('Видео только на стоянке'); } }
@@ -227,8 +232,8 @@ document.addEventListener('click', e => {
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; if (tab === 'now') render(); });
 addEventListener('appinstalled', () => { install = null; render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!$('#sheet').open) render(true); loadSky(); } });
-setInterval(() => { if (!document.hidden && !$('#sheet').open && tab !== 'map') render(true); }, 60000);
-$('#nav').innerHTML = [['now', 'Сейчас'], ['list', 'Маршрут'], ['map', 'Карта']].map(([k, n]) => `<button data-tab="${k}">${ICON[k]}${n}</button>`).join('');
+setInterval(() => { if (!document.hidden && !$('#sheet').open && tab !== 'map' && tab !== 'log') render(true); }, 60000);
+$('#nav').innerHTML = [['now', 'Сейчас'], ['list', 'Маршрут'], ['map', 'Карта'], ['log', 'Журнал']].map(([k, n]) => `<button data-tab="${k}">${ICON[k]}${n}</button>`).join('');
 addEventListener('DOMContentLoaded', () => { render(); loadSky(); track(false); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
   if (read('java-trip-photos').v === 2) return;   // по одному кадру, чтобы сервер не отсекал запросы

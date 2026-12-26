@@ -1,12 +1,11 @@
 // Экран в пути: живая карта, приборы, музыка
-let ride = read('java-trip-ride'), fix = null, dmap = null, dpin = null, leg = null, legAt = 0, legBusy = false, follow = true, seen = {}, here = read('java-trip-here');
+let ride = {}, fix = null, dmap = null, dpin = null, leg = null, legAt = 0, legBusy = false, follow = true, seen = {}, here = read('java-trip-here');
 const put = (q, html) => { const e = $(q); if (e && e._h !== html) { e._h = html; e.innerHTML = html; } };
 const inDrive = () => { const i = Math.min(6, Math.max(0, today())); return tab === 'now' && (view == null || view === i) && !!runOf(i)?.on && !!see(i).p; };
 
 // ---------- Поездка по GPS
 function record(c, t) {
-  const i = cur(), at = [c.latitude, c.longitude];
-  if (ride.i !== i || ride.day !== tzDay(t)) ride = { i, day: tzDay(t), km: 0, move: 0, max: 0, top: null, alts: [] };
+  const i = Math.min(6, Math.max(0, today())), at = [c.latitude, c.longitude]; ride = logDay(tzDay(t));
   const good = c.accuracy == null || c.accuracy < 60, dt = fix ? (t - fix.t) / 1000 : 0, d = fix ? km(fix.at, at) : 0;
   let v = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : dt > 0 && dt < 30 ? d / dt * 3600 : 0;
   if (v < 2.5) v = 0;
@@ -16,10 +15,11 @@ function record(c, t) {
   if (good && fix && runOf(i)?.on && dt > 0 && d / dt * 3600 < 180) {
     if (v || d > .15) { ride.km += d; if (dt < 60 || d / dt * 3600 > 10) ride.move += dt; }
     if (v < 180) ride.max = Math.max(ride.max, v);
+    const l = ride.pts.at(-1); if (!l || km(l, at) > .1) ride.pts.push([+at[0].toFixed(5), +at[1].toFixed(5), Math.round(t / 1000), alt == null ? null : Math.round(alt)]);
   }
-  if (good && alt != null) { ride.top = Math.max(ride.top ?? -99, alt); const a = ride.alts, l = a.at(-1); if (!l || t - l[0] > 30000) { a.push([t, Math.round(alt)]); if (a.length > 90) ride.alts = a.filter((x, k) => k % 2 || k === a.length - 1); } }
+  if (good && alt != null && runOf(i)?.on) { ride.top = Math.max(ride.top ?? -99, alt); const a = ride.alts, l = a.at(-1); if (!l || t - l[0] > 30000) { a.push([t, Math.round(alt)]); if (a.length > 90) ride.alts = a.filter((x, k) => k % 2 || k === a.length - 1); } }
   if (good || !fix) fix = { at, t, v, head, alt, raw: c.altitude };
-  if (!record.s || t - record.s > 10000) { record.s = t; write('java-trip-ride', ride); }
+  if (!record.s || t - record.s > 10000) { record.s = t; if (ride.km) saveLog(); }
   loadHere(at); if (inDrive()) { route(); drive(); }
 }
 const bearing = (a, b) => { const r = Math.PI / 180, y = (b[1] - a[1]) * Math.cos(a[0] * r), x = b[0] - a[0]; return (Math.atan2(y, x) / r + 360) % 360; };
@@ -86,7 +86,7 @@ function drive() {
   put('#dnote', (changes.length && Date.now() - drive.ct < 180000 ? `<div class="change"><b>План изменился</b><ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul></div>` : '') + (f ? '' : '<p class="state">Жду GPS. Если телефон спросит, разреши геопозицию: без неё нет скорости и высоты.</p>'));
   $('#darr').dataset.arrive = v.p.key; $('#dnav').href = nav(s);
   const au = $('#dauto'); au.setAttribute('aria-pressed', auto); put('#dauto', 'Сам: ' + (auto ? 'вкл' : 'выкл'));
-  const okRide = ride.i === v.i && ride.day === tzDay(Date.now()), R = okRide ? ride : { km: 0, move: 0, max: 0, alts: [], top: null };
+  const R = log.days[tzDay(Date.now())] || { km: 0, move: 0, max: 0, alts: [], top: null };
   const h = here.t && Date.now() - here.t < 108e5 ? Math.floor((Date.now() / 1000 - here.h0) / 3600) : -1, p0 = here.p?.[h], p1 = here.p?.[h + 2], up = p1 - p0;
   const light = Math.round((sun - Date.now()) / MIN);
   put('#tiles', tile('Высота', f?.alt != null ? Math.round(f.alt) : '–', ' м', spark(R.alts)) + tile('Курс', f ? Math.round(f.head) % 360 : '–', '°', f ? `<small>${sides[Math.round(f.head / 45) % 8]}</small>` : '') + tile('Проехал', R.km < 10 ? R.km.toFixed(1).replace('.', ',') : Math.round(R.km), ' км')
