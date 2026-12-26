@@ -3,6 +3,7 @@ const svg = (d, box = 24, extra = '') => `<svg viewBox="0 0 ${box} ${box}" aria-
 const ICON = {
   now: svg('<path d="M12 3 5 20l7-4 7 4z"/>'), list: svg('<path d="M9 3 6 21M15 3l3 18M12 4v3M12 11v3M12 18v2"/>'), map: svg('<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),
   arrow: svg('<path d="M24 4 9 21h9v23h12V21h9z" fill="currentColor" stroke="none"/>', 48), close: svg('<path d="M6 6l12 12M18 6 6 18"/>'), info: svg('<path d="M5 7h14M5 12h14M5 17h9"/>'),
+  voice: svg('<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>'),
   phone: svg('<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>'), check: svg('<path d="m5 13 4 4L19 7" stroke-width="3"/>'), gps: svg('<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'),
   road: svg('<path d="M4 15h16l-2 4H6zM7 15V9h9l2 6M10 9V5h3v4"/>'), sight: svg('<path d="m3 19 6-11 4 6 2-3 6 8z"/>'), food: svg('<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-3 10h3"/>'), hotel: svg('<path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/>'), service: svg('<path d="M14 6a5 5 0 0 1 6-1l-3 3 2 2 3-3a5 5 0 0 1-7 6l-8 8-3-3 8-8a5 5 0 0 1 2-4z"/>'), mall: svg('<path d="M5 8h14l1 13H4zM9 11V6a3 3 0 0 1 6 0v5"/>'),
 };
@@ -24,7 +25,7 @@ const cur = () => view ?? Math.min(6, Math.max(0, today()));
 // Отметки пробного запуска до поездки на следующий день не действуют
 const fresh = i => { const t = tzDay(Date.now()), keep = {}; for (const [k, at] of Object.entries(st.done)) if (phoneDay(at) === t || phoneDay(at) >= FIRST_DAY + Number(k[0])) keep[k] = at; return { ...st, done: keep }; };
 const runOf = i => { const r = st.runs[i]; return r && phoneDay(r.at) === tzDay(Date.now()) ? r : null; };
-const leftByGps = i => { const r = runOf(i); if (!gps || !r?.on || Date.now() - gps.t > 180000) return null; const s = S[st.swap[i + r.id] ? S[r.id].alt : r.id], d = roadKm(gps.at, s.at); return Math.round(d / (d > 60 ? 50 : 30) * 60); };
+const leftByGps = i => { const r = runOf(i); if (!gps || !r?.on || Date.now() - gps.t > 180000) return null; const s = S[st.swap[i + r.id] ? S[r.id].alt : r.id], d = leftKm(s); return Math.round((Math.min(d, 25) / 30 + Math.max(0, d - 25) / 50) * 60); };
 const see = (i = cur()) => { const run = runOf(i), list = plan(i, fresh(i), run, Date.now(), leftByGps(i)), n = list.findIndex(p => !p.passed && p.state !== 'skip'); return { i, run, list, n, p: list[n], here: run && !run.on ? list.find(p => p.was.id === run.id && p.passed) : null }; };
 
 // ---------- Текст
@@ -75,7 +76,7 @@ const unmark = key => change(() => { const i = Number(key[0]); delete st.done[ke
 function track(ask) {
   if (watch != null || !navigator.geolocation) return;
   if (!ask && !read('java-trip-gps').on) return;
-  watch = navigator.geolocation.watchPosition(p => { gps = { at: [p.coords.latitude, p.coords.longitude], t: Date.now() }; write('java-trip-gps', { on: 1 }); if (tab !== 'map') soft(); else me(); }, () => { navigator.geolocation.clearWatch(watch); watch = null; }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+  watch = navigator.geolocation.watchPosition(p => { gps = { at: [p.coords.latitude, p.coords.longitude], t: Date.now() }; write('java-trip-gps', { on: 1 }); record(p.coords, Date.now()); lookAround(); if (tab === 'map') me(); else if (!inDrive()) soft(); }, () => { navigator.geolocation.clearWatch(watch); watch = null; }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
 }
 let softAt = 0;
 const soft = () => { if (Date.now() - softAt > 20000 && !$('#sheet').open) { softAt = Date.now(); render(true); } };
@@ -96,13 +97,13 @@ const NOW = () => {
     : `<div class="sign road"><div><div class="name long"><h1 class="big">${i === 6 ? 'Ты дома' : 'День пройден'}</h1></div></div></div>`;
   const act = !p ? (i < 6 ? `<button class="btn" data-day="${i + 1}">Посмотреть день ${i + 2}</button>` : '')
     : moving ? `<button class="btn go big" data-arrive="${p.key}">${ICON.check}Я на месте</button><div class="two"><a class="btn" href="${nav(p.s)}" target="_blank" rel="noopener">Навигатор</a><button class="btn" data-undo>Отменить выезд</button></div>`
-    : `<a class="btn go big" href="${nav(p.s)}" target="_blank" rel="noopener" data-go>Едем</a>${st.hist.length ? '<button class="btn" data-undo>Отменить последнее</button>' : ''}`;
+    : `<button class="btn go big" data-go>Едем</button>${st.hist.length ? '<button class="btn" data-undo>Отменить последнее</button>' : ''}`;
   const ahead = v.list.filter((x, k) => k >= v.n && v.n >= 0 && x.state !== 'skip');
   const all = ahead.length > 1 ? `<a class="btn" href="${navDay(ahead)}" target="_blank" rel="noopener" ${moving ? '' : 'data-go'}>${ahead.length > 4 ? 'Ближайшие 4 точки' : 'Весь день'} в навигатор</a>` : '';
   const rest = v.list.filter((x, k) => k > v.n && v.n >= 0);
   return `<section class="hero">${img(ph, 960)}<header><div><p class="big">День ${i + 1} из 7</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][4]}</small></section>
   <div class="wrap">${sign}${state ? `<p class="state">${state}</p>` : ''}${limitNote}
-  <div class="act">${act}${all}</div>
+  <div class="act">${act}<div class="two"><button class="btn" data-tell>${ICON.voice}Расскажи</button><button class="btn" data-auto aria-pressed="${auto}">Сам: ${auto ? 'вкл' : 'выкл'}</button></div>${all}</div>
   ${changes.length ? `<div class="change"><b>План изменился</b><ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul></div>` : ''}
   ${install ? '<div class="act"><button class="btn" data-install>Установить на главный экран</button></div>' : ''}
   ${rest.length ? `<section class="next"><h2 class="big">Дальше</h2><div class="rail">${rest.map(x => `<button class="card ${x.state}" data-open="${x.key}"><div class="ph">${img(x.s.ph, 330)}</div><div class="big">${x.state === 'skip' ? '–' : clock(x.at, x.s.off)}</div><p>${x.s.name}</p></button>`).join('')}</div></section>` : '<div style="height:28px"></div>'}</div>`;
@@ -120,8 +121,10 @@ const MAP = () => `<div class="mapv"><div id="map"></div><div class="days">${DAY
 
 function render(quiet) {
   document.querySelectorAll('#nav button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === tab));
-  if (tab === 'map') { if (!$('#map')) { map = null; $('#view').innerHTML = MAP(); startMap(); } else { document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', +b.dataset.day === cur())); paintMap(!quiet); } return; }
+  if (tab === 'map') { dropDrive(); if (!$('#map')) { map = null; $('#view').innerHTML = MAP(); startMap(); } else { document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', +b.dataset.day === cur())); paintMap(!quiet); } return; }
   if (map) { map.remove(); map = null; }
+  if (inDrive()) { drive(); return; }
+  dropDrive();
   const keep = [...document.querySelectorAll('.days,.rail')].map(e => e.scrollLeft);
   $('#view').innerHTML = tab === 'now' ? NOW() : LIST();
   document.querySelectorAll('.days,.rail').forEach((e, k) => { if (keep[k]) e.scrollLeft = keep[k]; });
@@ -136,6 +139,7 @@ function openStop(key) {
   <p>${s.text}</p>${s.wet && (weather(s, p.at)?.p ?? 0) >= 70 ? '<p class="bad">К твоему приезду вероятен дождь. Проверь дорогу и возьми дождевик.</p>' : ''}
   <div class="act"><a class="btn go big" href="${nav(s)}" target="_blank" rel="noopener">Навигатор</a>
   <div class="two">${s.tel ? `<a class="btn" href="tel:${s.tel.replace(/[^+\d]/g, '')}">${ICON.phone}Позвонить</a>` : ''}${p.passed ? `<button class="btn" data-unmark="${key}">Снять отметку</button>` : `<button class="btn" data-arrive="${key}">${ICON.check}Я на месте</button>`}</div>
+  ${(k => k ? `<button class="btn" data-tale="${TALES.indexOf(k.t)}">${ICON.voice}История места</button>` : '')(TALES.map(t => ({ t, d: km(s.at, t.at) })).filter(x => x.d < Math.min(x.t.r, 4)).sort((a, b) => a.d - b.d)[0])}
   ${s.url ? `<a class="btn" href="${s.url[1]}" target="_blank" rel="noopener">${s.url[0]}</a>` : ''}
   ${swapTo ? `<button class="btn" data-swap="${key}">Заменить на ${swapTo.name}</button>` : ''}
   ${p.passed ? '' : `<button class="btn" data-off="${key}">${off ? 'Вернуть в маршрут' : 'Пропустить'}</button>`}</div>
@@ -144,8 +148,9 @@ function openStop(key) {
 }
 function openInfo() {
   $('#sheet').innerHTML = `<div class="sheet"><div style="display:flex;justify-content:space-between;gap:12px"><h2 class="big">О поездке</h2><button class="round" data-close aria-label="Закрыть">${ICON.close}</button></div>
-  <p>Нажми «Едем», когда трогаешься: приложение запомнит время и откроет Google Maps. На месте нажми «Я на месте». Если опаздываешь, точка заменится запасной или выпадет, а время остальных сдвинется.</p>
-  <p><b>На экране машины.</b> Подключи телефон к Android Auto, потом нажми «Едем» или «Весь день в навигатор»: маршрут поведёт Google Maps. Само приложение остаётся на телефоне, отмечайся в нём на стоянке. Если план изменился, запусти навигатор заново.</p>
+  <p>Нажми «Едем», когда трогаешься: приложение запомнит время и покажет карту, скорость и остаток пути. На месте нажми «Я на месте». Если опаздываешь, точка заменится запасной или выпадет, а время остальных сдвинется.</p>
+  <p><b>На экране машины.</b> Подключи телефон к Android Auto, потом нажми «Навигатор» или «Весь день в навигатор»: маршрут поведёт Google Maps. Вернись в приложение на телефоне, чтобы видеть приборы и слушать гида. Само приложение остаётся на телефоне, отмечайся в нём на стоянке. Если план изменился, запусти навигатор заново.</p>
+  <p><b>Голосовой гид.</b> «Расскажи» назовёт время до точки, места впереди и историю того, что рядом. Возле интересного места в углу появится подсказка. С режимом «Сам» он начнёт говорить без нажатия. Держи приложение открытым на экране телефона: свёрнутое не видит, где ты, и не считает поездку.</p>
   <p>Время в пути: оценка с запасом на праздники. С включённой геопозицией прибытие уточняется, пока приложение открыто.</p>
   <p>Ява на час позади Бали. У каждой точки показано её местное время.</p>
   <p>Без интернета работают план, пересчёт и загруженные фото. Карте и погоде нужна сеть.</p>
@@ -198,6 +203,15 @@ document.addEventListener('click', e => {
   else if ('go' in d) setTimeout(go, 60);
   else if (d.arrive) { shut(); arrive(d.arrive); toast('Отметил. Время дальше пересчитано'); }
   else if (d.unmark) { shut(); unmark(d.unmark); }
+  else if ('tell' in d) tell();
+  else if ('more' in d) tell(true);
+  else if ('stop' in d) stopTalk();
+  else if (d.tale) { shut(); tellTale(TALES[+d.tale]); }
+  else if ('hush' in d) { if (hint) hush.add(hint.n); hint = null; paintHint(); }
+  else if ('auto' in d) { auto = !auto; write('java-trip-auto', { on: auto }); render(); if (auto) { track(true); lookAround(); } toast(auto ? 'Буду сам рассказывать рядом с интересными местами' : 'Рассказываю только по нажатию'); }
+  else if ('whole' in d) whole();
+  else if ('follow' in d) { follow = true; if (freshGps()) drive(); else { track(true); toast('Жду GPS'); } }
+  else if ('video' in d) { if (freshGps() && fix?.v > 5) { e.preventDefault(); toast('Видео только на стоянке'); } }
   else if ('undo' in d) undo();
   else if (d.open) openStop(d.open);
   else if ('close' in d) $('#sheet').close();
@@ -215,7 +229,7 @@ addEventListener('appinstalled', () => { install = null; render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!$('#sheet').open) render(true); loadSky(); } });
 setInterval(() => { if (!document.hidden && !$('#sheet').open && tab !== 'map') render(true); }, 60000);
 $('#nav').innerHTML = [['now', 'Сейчас'], ['list', 'Маршрут'], ['map', 'Карта']].map(([k, n]) => `<button data-tab="${k}">${ICON[k]}${n}</button>`).join('');
-render(); loadSky(); track(false);
+setTimeout(() => { render(); loadSky(); track(false); }, 0);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
   if (read('java-trip-photos').v === 2) return;   // по одному кадру, чтобы сервер не отсекал запросы
   const all = [...new Set(Object.values(S).map(x => x.ph))].flatMap(k => [photo(k, 330), photo(k, 960)]);
