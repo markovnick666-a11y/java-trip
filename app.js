@@ -229,7 +229,7 @@ addEventListener('appinstalled', () => { install = null; render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!$('#sheet').open) render(true); loadSky(); } });
 setInterval(() => { if (!document.hidden && !$('#sheet').open && tab !== 'map') render(true); }, 60000);
 $('#nav').innerHTML = [['now', 'Сейчас'], ['list', 'Маршрут'], ['map', 'Карта']].map(([k, n]) => `<button data-tab="${k}">${ICON[k]}${n}</button>`).join('');
-setTimeout(() => { render(); loadSky(); track(false); }, 0);
+addEventListener('DOMContentLoaded', () => { render(); loadSky(); track(false); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
   if (read('java-trip-photos').v === 2) return;   // по одному кадру, чтобы сервер не отсекал запросы
   const all = [...new Set(Object.values(S).map(x => x.ph))].flatMap(k => [photo(k, 330), photo(k, 960)]);
