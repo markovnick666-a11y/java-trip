@@ -42,7 +42,9 @@ document.addEventListener('error', e => {
   if (n < 3) setTimeout(() => { t.dataset.n = n + 1; const u = t.src; t.src = ''; t.src = u; }, 1500 * 3 ** n);
 }, true);
 document.addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.style.visibility = ''; }, true);
-const nav = s => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${s.at[0]},${s.at[1]}`;
+const nav = s => `https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=${s.at[0]},${s.at[1]}`;
+// остаток дня одним маршрутом: Google Maps на телефоне берёт до трёх промежуточных точек
+const navDay = a => { const q = a.slice(0, 4).map(p => p.s.at.join(',')), end = q.pop(); return `https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=${end}&waypoints=${encodeURIComponent(q.join('|'))}`; };
 const wa = t => 'https://wa.me/' + t.replace(/\D/g, '');
 const toast = (() => { let t; return s => { const e = $('#toast'); e.textContent = s; e.classList.add('on'); clearTimeout(t); t = setTimeout(() => e.classList.remove('on'), 4200); }; })();
 
@@ -95,10 +97,12 @@ const NOW = () => {
   const act = !p ? (i < 6 ? `<button class="btn" data-day="${i + 1}">Посмотреть день ${i + 2}</button>` : '')
     : moving ? `<button class="btn go big" data-arrive="${p.key}">${ICON.check}Я на месте</button><div class="two"><a class="btn" href="${nav(p.s)}" target="_blank" rel="noopener">Навигатор</a><button class="btn" data-undo>Отменить выезд</button></div>`
     : `<a class="btn go big" href="${nav(p.s)}" target="_blank" rel="noopener" data-go>Едем</a>${st.hist.length ? '<button class="btn" data-undo>Отменить последнее</button>' : ''}`;
+  const ahead = v.list.filter((x, k) => k >= v.n && v.n >= 0 && x.state !== 'skip');
+  const all = ahead.length > 1 ? `<a class="btn" href="${navDay(ahead)}" target="_blank" rel="noopener" ${moving ? '' : 'data-go'}>${ahead.length > 4 ? 'Ближайшие 4 точки' : 'Весь день'} в навигатор</a>` : '';
   const rest = v.list.filter((x, k) => k > v.n && v.n >= 0);
   return `<section class="hero">${img(ph, 960)}<header><div><p class="big">День ${i + 1} из 7</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][4]}</small></section>
   <div class="wrap">${sign}${state ? `<p class="state">${state}</p>` : ''}${limitNote}
-  <div class="act">${act}</div>
+  <div class="act">${act}${all}</div>
   ${changes.length ? `<div class="change"><b>План изменился</b><ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul></div>` : ''}
   ${install ? '<div class="act"><button class="btn" data-install>Установить на главный экран</button></div>' : ''}
   ${rest.length ? `<section class="next"><h2 class="big">Дальше</h2><div class="rail">${rest.map(x => `<button class="card ${x.state}" data-open="${x.key}"><div class="ph">${img(x.s.ph, 330)}</div><div class="big">${x.state === 'skip' ? '–' : clock(x.at, x.s.off)}</div><p>${x.s.name}</p></button>`).join('')}</div></section>` : '<div style="height:28px"></div>'}</div>`;
@@ -141,6 +145,7 @@ function openStop(key) {
 function openInfo() {
   $('#sheet').innerHTML = `<div class="sheet"><div style="display:flex;justify-content:space-between;gap:12px"><h2 class="big">О поездке</h2><button class="round" data-close aria-label="Закрыть">${ICON.close}</button></div>
   <p>Нажми «Едем», когда трогаешься: приложение запомнит время и откроет Google Maps. На месте нажми «Я на месте». Если опаздываешь, точка заменится запасной или выпадет, а время остальных сдвинется.</p>
+  <p><b>На экране машины.</b> Подключи телефон к Android Auto, потом нажми «Едем» или «Весь день в навигатор»: маршрут поведёт Google Maps. Само приложение остаётся на телефоне, отмечайся в нём на стоянке. Если план изменился, запусти навигатор заново.</p>
   <p>Время в пути: оценка с запасом на праздники. С включённой геопозицией прибытие уточняется, пока приложение открыто.</p>
   <p>Ява на час позади Бали. У каждой точки показано её местное время.</p>
   <p>Без интернета работают план, пересчёт и загруженные фото. Карте и погоде нужна сеть.</p>
