@@ -1,0 +1,105 @@
+@font-face{font-family:Text;src:url(fonts/text-cyrillic.woff2) format('woff2');font-weight:1 1000;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Text;src:url(fonts/text-latin.woff2) format('woff2');font-weight:1 1000}
+@font-face{font-family:Cond;src:url(fonts/cond-cyrillic.woff2) format('woff2');font-weight:1 1000;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Cond;src:url(fonts/cond-latin.woff2) format('woff2');font-weight:1 1000}
+/* Цвета дорожных знаков Индонезии: зелёный для дорог, коричневый для мест, синий для сервиса */
+:root{color-scheme:light dark;--asphalt:#1e2326;--bg:light-dark(#fff,#1e2326);--ink:light-dark(#1e2326,#f3f5f5);--mut:light-dark(#566066,#a9b4b9);--line:light-dark(#d9dfe1,#3a4247);--soft:light-dark(#eef1f2,#2a3135);
+--yellow:#ffc800;--road:#00693e;--sight:#7a4317;--food:#0a4f9e;--alarm:light-dark(#b3261e,#ff9a8f);--nav:calc(64px + env(safe-area-inset-bottom))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);background:var(--bg);font:17px/1.45 Text,system-ui,sans-serif;padding-bottom:var(--nav);overflow-x:clip}
+h1,h2,h3,p{margin:0}
+.big{font-family:Cond,Text,sans-serif;font-weight:800;line-height:.92;letter-spacing:-.005em;font-feature-settings:"tnum"}
+button{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+img{display:block;width:100%;height:100%;object-fit:cover;background:#38434a}
+.wrap{max-width:640px;margin:auto;padding:0 16px}
+
+/* Нижняя навигация */
+#nav{position:fixed;inset:auto 0 0;height:var(--nav);padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border-top:1px solid var(--line);z-index:5}
+#nav button{display:grid;place-content:center;justify-items:center;gap:2px;font-size:14px;color:var(--mut)}
+#nav button[aria-current]{color:var(--ink);font-weight:650}
+#nav svg{width:26px;height:26px}
+#nav button[aria-current] svg{fill:var(--yellow)}
+
+/* Экран «Сейчас» */
+.hero{position:relative;height:min(50dvh,480px);background:var(--asphalt);color:#fff;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(#0009,#0000 34%)}
+.hero header{position:absolute;z-index:1;inset:0 0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 0;max-width:640px;margin:auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.hero header .big{font-size:30px}.hero header p{font-size:16px}
+.hero small{position:absolute;z-index:1;right:12px;bottom:78px;font-size:13px;text-shadow:0 1px 3px #000}
+.round{width:46px;height:46px;border-radius:50%;background:#1e2326b8;display:grid;place-content:center;color:#fff;flex:none}.round svg{width:24px;height:24px}
+.sign{position:relative;z-index:2;margin-top:-66px;border-radius:18px;padding:6px;color:#fff;background:var(--c);box-shadow:0 2px 0 #0003;display:block;width:100%;text-align:left}
+.sign>div{border:3px solid #fff;border-radius:13px;padding:14px 14px 12px}
+.sign.road,.dotk.road{--c:var(--road)}.sign.sight,.dotk.sight{--c:var(--sight)}.sign.food,.sign.hotel,.sign.service,.sign.mall,.dotk.food,.dotk.hotel,.dotk.service,.dotk.mall{--c:var(--food)}
+.sign .name{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:8px;align-items:center}
+.sign .name .big{font-size:clamp(46px,15vw,64px);overflow-wrap:anywhere}.sign .name.long .big{font-size:clamp(38px,12vw,52px)}
+.sign .name svg{width:52px;height:52px}
+.sign dl{display:flex;justify-content:space-between;gap:12px;margin:12px 0 0}
+.sign dt{font-size:15px;line-height:1.2}.sign dd{margin:2px 0 0;font-size:34px}
+.act{display:grid;gap:10px;margin:14px 0 0}
+.act>.btn,.tools>.btn,.jeep>.btn{width:100%}.btn{min-height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 16px;font-weight:650;text-decoration:none;background:var(--soft);color:var(--ink);text-align:center}
+a.btn.go,.btn.go{min-height:68px;background:var(--yellow);color:#1e2326;font:800 36px/1 Cond,Text,sans-serif}
+.btn.go:active{transform:translateY(2px)}
+.btn svg{width:24px;height:24px;flex:none}.btn.go svg{width:32px;height:32px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two>:only-child{grid-column:1/-1}
+.state{margin:16px 0 0;font-size:18px}.state b{font-weight:700}
+.mut{color:var(--mut)}.bad{color:var(--alarm);font-weight:650}
+.change{margin:16px 0 0;padding:14px 16px;border-radius:14px;background:var(--yellow);color:#1e2326}.change ul{margin:6px 0 0;padding-left:18px}
+.next{margin:28px 0 24px}.next h2{font-size:30px;margin-bottom:12px}
+.rail{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 6px;scroll-snap-type:x proximity;scrollbar-width:none}
+.card{flex:0 0 148px;scroll-snap-align:start;scroll-margin-left:16px;text-align:left}
+.card .ph{height:104px;border-radius:12px;overflow:hidden}.card .big{font-size:28px;margin-top:8px}.card p{font-size:15px;line-height:1.25}
+.card.skip{opacity:.55}.card.skip p{text-decoration:line-through}
+
+/* Маршрут */
+.top{padding-top:calc(16px + env(safe-area-inset-top))}
+.top h1{font-size:44px}
+.days{display:flex;gap:8px;overflow-x:auto;margin:14px -16px 0;padding:0 16px 4px;scrollbar-width:none}
+.day{position:relative;flex:0 0 76px;height:96px;border-radius:12px;overflow:hidden;color:#fff;text-align:left}
+.day::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 20%,#000b)}
+.day span{position:absolute;z-index:1;left:8px;bottom:6px;font-size:14px;line-height:1.1}.day .big{display:block;font-size:34px}
+.day[aria-pressed=true]{outline:4px solid var(--yellow);outline-offset:-4px}
+.dayhead{margin:22px 0 6px}.dayhead h2{font-size:38px}
+.stops{list-style:none;margin:16px 0 0;padding:0}
+.stop{display:grid;grid-template-columns:62px 22px minmax(0,1fr) 78px;column-gap:10px;width:100%;text-align:left;min-height:104px}
+.stop .t{font-size:31px;padding-top:2px}
+.stop .lane{background:var(--asphalt);position:relative;margin-bottom:-1px}
+:root .stop .lane{background:light-dark(#2b3236,#0f1214)}
+.stop .lane::before{content:"";position:absolute;inset:0;left:9px;width:4px;background:repeating-linear-gradient(#fff 0 12px,#0000 12px 26px)}
+li:first-child .lane{border-radius:11px 11px 0 0}li:last-child .lane{border-radius:0 0 11px 11px}
+.dotk{position:absolute;z-index:1;left:-5px;top:0;width:32px;height:32px;border-radius:9px;background:var(--c);border:3px solid #fff;color:#fff;display:grid;place-content:center}
+.dotk svg{width:18px;height:18px}
+.passed .dotk{background:var(--yellow);color:#1e2326}.isnow .dotk{outline:4px solid var(--yellow)}
+.stop h3{font-size:18px;line-height:1.2;font-weight:680}.stop p{font-size:15px;line-height:1.3;color:var(--mut);margin-top:3px}
+.stop .bad,.stop .note{color:var(--alarm);font-weight:600}.stop .note{color:var(--ink)}
+.stop .ph{width:78px;height:78px;border-radius:12px;overflow:hidden}
+.skip .stop h3{text-decoration:line-through;color:var(--mut)}.skip .stop .t,.passed .stop .t{color:var(--mut)}.skip .ph{opacity:.4}
+.tools{display:grid;gap:10px;margin:10px 0 28px}
+
+/* Карта */
+.mapv{position:fixed;inset:0 0 var(--nav)}
+#map{position:absolute;inset:0;background:light-dark(#dfe7ea,#2a3135)}
+.mapv .days{position:absolute;z-index:2;inset:env(safe-area-inset-top) 0 auto;margin:0;padding:12px 16px}
+.chip{flex:none;min-width:52px;height:52px;border-radius:12px;background:var(--bg);color:var(--ink);display:grid;place-content:center;text-align:center;line-height:1;font-size:13px;box-shadow:0 1px 5px #0005}.chip .big{font-size:26px}
+.chip[aria-pressed=true]{background:var(--yellow);color:#1e2326}
+.pin{background:var(--c);color:#fff;border:2px solid #fff;border-radius:8px;padding:4px 8px 3px;font:800 19px/1 Cond,sans-serif;box-shadow:0 1px 4px #0007;cursor:pointer;white-space:nowrap}
+.pin.road{--c:var(--road)}.pin.sight{--c:var(--sight)}.pin.food,.pin.hotel,.pin.service,.pin.mall{--c:var(--food)}.pin.gone{background:#68737a}.pin.isnow{background:var(--yellow);color:#1e2326;border-color:#1e2326;font-size:23px}
+.locate{position:absolute;z-index:2;right:14px;bottom:44px;width:54px;height:54px}
+.maplibregl-ctrl-attrib{font-size:11px}
+
+/* Карточка точки */
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:92dvh;border-radius:20px 20px 0 0;background:var(--bg);color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#000a}
+dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(60px)}}
+.shot{position:relative;height:230px}.shot small{position:absolute;left:14px;bottom:10px;color:#fff;font-size:13px;text-shadow:0 1px 3px #000}
+.shot .round{position:absolute;right:12px;top:12px}
+.sheet{padding:18px 16px calc(24px + env(safe-area-inset-bottom))}.sheet h2{font-size:42px}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px;margin:14px 0}.facts dt{color:var(--mut)}.facts dd{margin:0;font-weight:600}
+.sheet p{margin-top:10px}.sheet .act{margin-top:16px}.jeep{display:grid;gap:8px;margin-top:12px}
+.pick{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;text-align:left;width:100%;padding:8px 0}.pick .ph{height:64px;border-radius:10px;overflow:hidden}
+.credits{font-size:14px;color:var(--mut);display:grid;gap:4px;margin-top:10px;overflow-wrap:anywhere}
+#toast{position:fixed;z-index:20;left:16px;right:16px;bottom:calc(var(--nav) + 14px);max-width:600px;margin:auto;padding:14px 16px;border-radius:12px;background:#1e2326;color:#fff;border:1px solid #58636a;visibility:hidden;opacity:0;transition:opacity .2s}
+#toast.on{visibility:visible;opacity:1}
+@media (prefers-reduced-motion:reduce){*,*::backdrop{animation:none!important;transition:none!important}}
