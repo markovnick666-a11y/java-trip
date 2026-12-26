@@ -35,8 +35,16 @@ const date = i => new Date((FIRST_DAY + i) * DAY);
 const say = (i, o) => date(i).toLocaleDateString('ru-RU', { timeZone: 'UTC', ...o });
 const span = m => { m = Math.max(0, Math.round(m)); const a = Math.floor(m / 60), b = m % 60; return a ? a + ' ч' + (b ? ' ' + b + ' мин' : '') : b + ' мин'; };
 const dist = d => d < 1 ? 'рядом' : (d < 10 ? Math.round(d) : Math.round(d / 5) * 5) + ' км';
-const photo = (k, w = 960) => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(PHOTOS[k][0]) + '?width=' + w;
-const img = (k, w, alt = '') => `<img src="${photo(k, w)}" alt="${alt}" loading="lazy" decoding="async">`;
+// прямые адреса миниатюр; размеры только стандартные (330, 960, 1280)
+const photo = (k, w = 960) => { const [h, n] = PHOTOS[k], f = encodeURIComponent(n.replace(/ /g, '_')); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${h[0]}/${h}/${f}/${w}px-${f}`; };
+const img = (k, w, alt = '') => `<img src="${photo(k, w)}" alt="${alt}" crossorigin="anonymous" decoding="async">`;
+// фото не пришло: ещё три попытки, пока их нет, виден ровный фон
+document.addEventListener('error', e => {
+  const t = e.target; if (t.tagName !== 'IMG') return;
+  const n = +(t.dataset.n || 0); t.style.visibility = 'hidden';
+  if (n < 3) setTimeout(() => { t.dataset.n = n + 1; const u = t.src; t.src = ''; t.src = u; }, 1500 * 3 ** n);
+}, true);
+document.addEventListener('load', e => { if (e.target.tagName === 'IMG') e.target.style.visibility = ''; }, true);
 const nav = s => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${s.at[0]},${s.at[1]}`;
 const wa = t => 'https://wa.me/' + t.replace(/\D/g, '');
 const toast = (() => { let t; return s => { const e = $('#toast'); e.textContent = s; e.classList.add('on'); clearTimeout(t); t = setTimeout(() => e.classList.remove('on'), 4200); }; })();
@@ -91,7 +99,7 @@ const NOW = () => {
     : moving ? `<button class="btn go big" data-arrive="${p.key}">${ICON.check}Я на месте</button><div class="two"><a class="btn" href="${nav(p.s)}" target="_blank" rel="noopener">Навигатор</a><button class="btn" data-undo>Отменить выезд</button></div>`
     : `<a class="btn go big" href="${nav(p.s)}" target="_blank" rel="noopener" data-go>Едем</a>${st.hist.length ? '<button class="btn" data-undo>Отменить последнее</button>' : ''}`;
   const rest = v.list.filter((x, k) => k > v.n && v.n >= 0);
-  return `<section class="hero">${img(ph, 1280)}<header><div><p class="big">День ${i + 1} из 7</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][3]}</small></section>
+  return `<section class="hero">${img(ph, 1280)}<header><div><p class="big">День ${i + 1} из 7</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][4]}</small></section>
   <div class="wrap">${sign}${state ? `<p class="state">${state}</p>` : ''}${limitNote}
   <div class="act">${act}</div>
   ${changes.length ? `<div class="change"><b>План изменился</b><ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul></div>` : ''}
@@ -122,7 +130,7 @@ function render(quiet) {
 function openStop(key) {
   const i = Number(key[0]), v = see(i), p = v.list.find(x => x.key === key); if (!p) return;
   const s = p.s, off = st.off[key], w = skyText(s, p.at), swapTo = p.was.alt && !p.passed && (st.swap[key] ? p.was : p.state === 'swap' ? null : S[p.was.alt]);
-  $('#sheet').innerHTML = `<div class="shot">${img(s.ph, 960)}<small>${PHOTOS[s.ph][3]}</small><button class="round" data-close aria-label="Закрыть">${ICON.close}</button></div><div class="sheet"><h2 class="big">${s.name}</h2>
+  $('#sheet').innerHTML = `<div class="shot">${img(s.ph, 960)}<small>${PHOTOS[s.ph][4]}</small><button class="round" data-close aria-label="Закрыть">${ICON.close}</button></div><div class="sheet"><h2 class="big">${s.name}</h2>
   <dl class="facts">${p.state === 'skip' ? '' : `<dt>${p.passed ? 'Был' : 'Прибытие'}</dt><dd>${clock(p.at, s.off)}</dd>`}${s.last != null && !p.passed ? `<dt>Не позже</dt><dd>${clock(limit(s, p), s.off)}</dd>` : ''}${s.stay ? `<dt>На месте</dt><dd>${span(s.stay)}</dd>` : ''}${s.hours ? `<dt>Открыто</dt><dd>${s.hours}</dd>` : ''}${w ? `<dt>Погода</dt><dd>${w}</dd>` : ''}</dl>
   <p>${s.text}</p>${s.wet && (weather(s, p.at)?.p ?? 0) >= 70 ? '<p class="bad">К твоему приезду вероятен дождь. Проверь дорогу и возьми дождевик.</p>' : ''}
   <div class="act"><a class="btn go big" href="${nav(s)}" target="_blank" rel="noopener">Навигатор</a>
@@ -140,7 +148,7 @@ function openInfo() {
   <p>Ява на час позади Бали. У каждой точки показано её местное время.</p>
   <p>Без интернета работают план, пересчёт и загруженные фото. Карте и погоде нужна сеть.</p>
   <p><b>Вулкан Семеру</b> на третьем уровне опасности: дорогу Маланг – Лумаджанг через Пикет-Нол не бери.</p>
-  <p class="mut">Фото: Wikimedia Commons, кадры обрезаны</p><div class="credits">${Object.values(PHOTOS).map(p => `<span>${p[3]}: ${p[1]}, ${p[2]}</span>`).join('')}</div>
+  <p class="mut">Фото: Wikimedia Commons, кадры обрезаны</p><div class="credits">${Object.values(PHOTOS).map(p => `<span>${p[4]}: ${p[2]}, ${p[3]}</span>`).join('')}</div>
   <p class="mut">Погода: Open-Meteo. Маршруты: OSRM. Карта: OpenFreeMap, © OpenStreetMap</p></div>`;
   $('#sheet').showModal();
 }
