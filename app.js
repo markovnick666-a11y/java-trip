@@ -1,7 +1,4 @@
 const $ = s => document.querySelector(s);
-const I = {
-  up: '<path d="M24 45V8M24 5 10 21h8v24h12V21h8z" fill="currentColor"/>',
-};
 const svg = (d, box = 24, extra = '') => `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 const ICON = {
   now: svg('<path d="M12 3 5 20l7-4 7 4z"/>'), list: svg('<path d="M9 3 6 21M15 3l3 18M12 4v3M12 11v3M12 18v2"/>'), map: svg('<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>'),
@@ -35,7 +32,7 @@ const date = i => new Date((FIRST_DAY + i) * DAY);
 const say = (i, o) => date(i).toLocaleDateString('ru-RU', { timeZone: 'UTC', ...o });
 const span = m => { m = Math.max(0, Math.round(m)); const a = Math.floor(m / 60), b = m % 60; return a ? a + ' ч' + (b ? ' ' + b + ' мин' : '') : b + ' мин'; };
 const dist = d => d < 1 ? 'рядом' : (d < 10 ? Math.round(d) : Math.round(d / 5) * 5) + ' км';
-// прямые адреса миниатюр; размеры только стандартные (330, 960, 1280)
+// прямые адреса миниатюр; размеры только стандартные (330, 960, 960)
 const photo = (k, w = 960) => { const [h, n] = PHOTOS[k], f = encodeURIComponent(n.replace(/ /g, '_')); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${h[0]}/${h}/${f}/${w}px-${f}`; };
 const img = (k, w, alt = '') => `<img src="${photo(k, w)}" alt="${alt}" crossorigin="anonymous" decoding="async">`;
 // фото не пришло: ещё три попытки, пока их нет, виден ровный фон
@@ -99,20 +96,20 @@ const NOW = () => {
     : moving ? `<button class="btn go big" data-arrive="${p.key}">${ICON.check}Я на месте</button><div class="two"><a class="btn" href="${nav(p.s)}" target="_blank" rel="noopener">Навигатор</a><button class="btn" data-undo>Отменить выезд</button></div>`
     : `<a class="btn go big" href="${nav(p.s)}" target="_blank" rel="noopener" data-go>Едем</a>${st.hist.length ? '<button class="btn" data-undo>Отменить последнее</button>' : ''}`;
   const rest = v.list.filter((x, k) => k > v.n && v.n >= 0);
-  return `<section class="hero">${img(ph, 1280)}<header><div><p class="big">День ${i + 1} из 7</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][4]}</small></section>
+  return `<section class="hero">${img(ph, 960)}<header><div><p class="big">День ${i + 1} из 7</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][4]}</small></section>
   <div class="wrap">${sign}${state ? `<p class="state">${state}</p>` : ''}${limitNote}
   <div class="act">${act}</div>
   ${changes.length ? `<div class="change"><b>План изменился</b><ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul></div>` : ''}
   ${install ? '<div class="act"><button class="btn" data-install>Установить на главный экран</button></div>' : ''}
   ${rest.length ? `<section class="next"><h2 class="big">Дальше</h2><div class="rail">${rest.map(x => `<button class="card ${x.state}" data-open="${x.key}"><div class="ph">${img(x.s.ph, 330)}</div><div class="big">${x.state === 'skip' ? '–' : clock(x.at, x.s.off)}</div><p>${x.s.name}</p></button>`).join('')}</div></section>` : '<div style="height:28px"></div>'}</div>`;
 };
-const dayStrip = i => `<div class="days">${DAYS.map((d, k) => `<button class="day" data-day="${k}" aria-pressed="${k === i}" aria-label="${say(k, { weekday: 'long', day: 'numeric', month: 'long' })}">${img(d.ph, 250)}<span><b class="big">${date(k).getUTCDate()}</b>${say(k, { weekday: 'short' })}</span></button>`).join('')}</div>`;
+const dayStrip = i => `<div class="days">${DAYS.map((d, k) => `<button class="day" data-day="${k}" aria-pressed="${k === i}" aria-label="${say(k, { weekday: 'long', day: 'numeric', month: 'long' })}">${img(d.ph, 330)}<span><b class="big">${date(k).getUTCDate()}</b>${say(k, { weekday: 'short' })}</span></button>`).join('')}</div>`;
 const LIST = () => {
   const v = see(), i = v.i, real = v.list.filter(p => p.state !== 'skip'), end = real.at(-1);
   return `<div class="wrap top"><h1 class="big">Маршрут</h1>${dayStrip(i)}
   <div class="dayhead"><h2 class="big">${DAYS[i].title}</h2><p class="mut">${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}, выезд в ${clock(v.list[0].leave, DAYS[i].off)}${end ? `, финиш в ${clock(end.at, end.s.off)}` : ''}</p></div>
   <ol class="stops">${v.list.map((p, k) => `<li class="${p.passed ? 'passed' : ''} ${p.state} ${k === v.n ? 'isnow' : ''}"><button class="stop" data-open="${p.key}"><span class="t big">${p.state === 'skip' ? '' : clock(p.at, p.s.off)}</span><span class="lane"><span class="dotk ${p.s.kind}">${p.passed ? ICON.check : ICON[p.s.kind]}</span></span>
-    <span><h3>${p.s.name}</h3><p>${p.state === 'skip' ? `<span class="bad">${p.why === 'user' ? 'Пропускаем' : p.why === 'late' ? 'Не успеть' : 'Проехали мимо'}</span>` : [p.leg ? 'Дорога ' + span(p.leg) : '', p.s.stay ? 'на месте ' + span(p.s.stay) : ''].filter(Boolean).join(', ')}</p>${p.state === 'swap' ? `<p class="note">Вместо: ${p.was.short}</p>` : ''}${p.state !== 'skip' && skyText(p.s, p.at) ? `<p>${skyText(p.s, p.at)}</p>` : ''}</span><span class="ph">${img(p.s.ph, 250)}</span></button></li>`).join('')}</ol>
+    <span><h3>${p.s.name}</h3><p>${p.state === 'skip' ? `<span class="bad">${p.why === 'user' ? 'Пропускаем' : p.why === 'late' ? 'Не успеть' : 'Проехали мимо'}</span>` : [p.leg ? 'Дорога ' + span(p.leg) : '', p.s.stay ? 'на месте ' + span(p.s.stay) : ''].filter(Boolean).join(', ')}</p>${p.state === 'swap' ? `<p class="note">Вместо: ${p.was.short}</p>` : ''}${p.state !== 'skip' && skyText(p.s, p.at) ? `<p>${skyText(p.s, p.at)}</p>` : ''}</span><span class="ph">${img(p.s.ph, 330)}</span></button></li>`).join('')}</ol>
   <div class="tools">${DAYS[i].more.map(([id]) => `<button class="btn" data-add="${id + i}">${st.add[id + i] ? 'Убрать' : 'Добавить'}: ${S[id].short}</button>`).join('')}${Object.keys(st.done).some(k => k[0] == i) || st.runs[i] ? `<button class="btn" data-reset="${i}">Начать день заново</button>` : ''}</div></div>`;
 };
 const MAP = () => `<div class="mapv"><div id="map"></div><div class="days">${DAYS.map((d, k) => `<button class="chip" data-day="${k}" aria-pressed="${k === cur()}"><b class="big">${date(k).getUTCDate()}</b>${say(k, { weekday: 'short' })}</button>`).join('')}</div><button class="round locate" data-locate aria-label="Где я">${ICON.gps}</button></div>`;
@@ -215,8 +212,10 @@ setInterval(() => { if (!document.hidden && !$('#sheet').open && tab !== 'map') 
 $('#nav').innerHTML = [['now', 'Сейчас'], ['list', 'Маршрут'], ['map', 'Карта']].map(([k, n]) => `<button data-tab="${k}">${ICON[k]}${n}</button>`).join('');
 render(); loadSky(); track(false);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
-  if (read('java-trip-photos').v === 1) return;
-  // Фото скачиваются один раз, чтобы они были и без сети
-  const used = [...new Set([...Object.values(S).map(s => s.ph)])];
-  setTimeout(() => Promise.all(used.flatMap(k => [250, 330, 960, 1280].map(w => fetch(photo(k, w), { mode: 'no-cors' })))).then(() => write('java-trip-photos', { v: 1 })).catch(() => {}), 4000);
+  if (read('java-trip-photos').v === 2) return;   // по одному кадру, чтобы сервер не отсекал запросы
+  const all = [...new Set(Object.values(S).map(x => x.ph))].flatMap(k => [photo(k, 330), photo(k, 960)]);
+  setTimeout(async () => {
+    for (const u of all) { if (!(await fetch(u)).ok) return; await new Promise(r => setTimeout(r, 700)); }
+    write('java-trip-photos', { v: 2 });
+  }, 6000);
 }).catch(() => {});
