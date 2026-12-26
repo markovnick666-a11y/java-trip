@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Ява на Танке</title>
-<meta name="description" content="Маршрут на семь дней, который пересчитывается от времени выезда">
+<meta name="description" content="Маршрут на пять дней, который пересчитывается от времени выезда">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1e2326">
 <meta name="referrer" content="no-referrer">
@@ -18,7 +18,7 @@
 <script>
 // заставка: только при запуске, в пути и при перезагрузке не показывается
 (() => { const e = document.getElementById('splash'); let seen, on;
-  try { seen = sessionStorage.getItem('java-trip-splash'); sessionStorage.setItem('java-trip-splash', 1); const r = JSON.parse(localStorage.getItem('java-trip-app-1') || '{}').runs || {}; on = Object.values(r).some(x => x.on && new Date(x.at).toDateString() === new Date().toDateString()); } catch {}
+  try { seen = sessionStorage.getItem('java-trip-splash'); sessionStorage.setItem('java-trip-splash', 1); const r = JSON.parse(localStorage.getItem('java-trip-app-2') || '{}').runs || {}; on = Object.values(r).some(x => x.on && new Date(x.at).toDateString() === new Date().toDateString()); } catch {}
   const off = () => { e.classList.add('off'); setTimeout(() => e.remove(), 400); };
   if (seen || on) e.remove(); else { e.addEventListener('click', off); setTimeout(off, 1900); } })();
 </script>

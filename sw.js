@@ -1,4 +1,4 @@
-const V = 'v15', SHELL = 'shell-' + V, MEDIA = 'media-2';
+const V = 'v16', SHELL = 'shell-' + V, MEDIA = 'media-2';
 const FILES = ['./', 'index.html', 'app.css', 'data.js', 'plan.js', 'app.js', 'guide.js', 'log.js', 'drive.js', 'cloud.js', 'lib/firebase-app-compat.js', 'lib/firebase-auth-compat.js', 'manifest.webmanifest', 'icons/splash.webp', 'icons/icon-192.png?3', 'icons/icon-512.png?3', 'fonts/text-cyrillic.woff2', 'fonts/text-latin.woff2', 'fonts/cond-cyrillic.woff2', 'fonts/cond-latin.woff2', 'lib/maplibre-gl.js', 'lib/maplibre-gl.css'];
 self.addEventListener('install', e => e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => /^(shell|media)-/.test(n) && n !== SHELL && n !== MEDIA).map(n => caches.delete(n)))).then(() => self.clients.claim())));

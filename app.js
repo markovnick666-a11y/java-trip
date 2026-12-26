@@ -9,7 +9,7 @@ const ICON = {
   road: svg('<path d="M4 15h16l-2 4H6zM7 15V9h9l2 6M10 9V5h3v4"/>'), sight: svg('<path d="m3 19 6-11 4 6 2-3 6 8z"/>'), food: svg('<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 2-4 6-3 10h3"/>'), hotel: svg('<path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/>'), service: svg('<path d="M14 6a5 5 0 0 1 6-1l-3 3 2 2 3-3a5 5 0 0 1-7 6l-8 8-3-3 8-8a5 5 0 0 1 2-4z"/>'), mall: svg('<path d="M5 8h14l1 13H4zM9 11V6a3 3 0 0 1 6 0v5"/>'),
 };
 // ---------- Состояние
-const KEY = 'java-trip-app-1';
+const KEY = 'java-trip-app-2';
 const st = Object.assign({ add: {}, off: {}, swap: {}, done: {}, runs: {}, hist: [] }, read(KEY));
 let tab = 'now', view = null, changes = [], gps = null, watch = null, map = null, install = null;
 function read(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }
@@ -21,11 +21,17 @@ const undo = () => { const x = st.hist.pop(); if (x) Object.assign(st, JSON.pars
 
 const tzDay = now => { const d = new Date(now); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; };
 const phoneDay = ms => tzDay(ms);
-const today = () => tzDay(Date.now()) - FIRST_DAY;
-const cur = () => view ?? Math.min(6, Math.max(0, today()));
+// после полуночи день поездки продолжается, пока не отмечена его последняя точка
+const today = () => {
+  const t = tzDay(Date.now()) - FIRST_DAY, y = t - 1, r = st.runs[y]; if (!r || !DAYS[y] || st.done[y + DAYS[y].list.at(-1)]) return t;
+  const next = DAYS[t] ? (FIRST_DAY + t) * DAY + (DAYS[t].go - DAYS[t].off * 60 - 120) * MIN : 0, age = Date.now() - r.at;
+  return age < 72e6 && ((r.on && age < 324e5) || Date.now() < next) ? y : t;
+};
+const cur = () => view ?? Math.min(LAST, Math.max(0, today()));
 // Отметки пробного запуска до поездки на следующий день не действуют
 const fresh = i => { const t = tzDay(Date.now()), keep = {}; for (const [k, at] of Object.entries(st.done)) if (phoneDay(at) === t || phoneDay(at) >= FIRST_DAY + Number(k[0])) keep[k] = at; return { ...st, done: keep }; };
-const runOf = i => { const r = st.runs[i]; return r && phoneDay(r.at) === tzDay(Date.now()) ? r : null; };
+const runOf = i => { const r = st.runs[i]; return r && (phoneDay(r.at) === tzDay(Date.now()) || (i === today() && Date.now() - r.at < 72e6)) ? r : null; };
+const dayOf = i => runOf(i)?.d ?? tzDay(Date.now());
 const leftByGps = i => { const r = runOf(i); if (!gps || !r?.on || Date.now() - gps.t > 180000) return null; const s = S[st.swap[i + r.id] ? S[r.id].alt : r.id], d = leftKm(s); return Math.round((Math.min(d, 25) / 30 + Math.max(0, d - 25) / 50) * 60); };
 const see = (i = cur()) => { const run = runOf(i), list = plan(i, fresh(i), run, Date.now(), leftByGps(i)), n = list.findIndex(p => !p.passed && p.state !== 'skip'); return { i, run, list, n, p: list[n], here: run && !run.on ? list.find(p => p.was.id === run.id && p.passed) : null }; };
 
@@ -71,8 +77,8 @@ function diff(before, after) {
 }
 const limit = (s, p) => { const d = localDay(p.at, s.off); return d * DAY + (s.last - s.off * 60) * MIN; };
 const change = fn => { const before = see(); remember(); fn(before); changes = diff(before.list, see().list); save(); render(); };
-const go = () => { change(v => { st.runs[v.i] = { id: v.p.was.id, at: Date.now(), on: true }; }); track(true); };
-const arrive = key => change(v => { const i = Number(key[0]), id = key.slice(1); st.done[key] = Date.now(); if (i === today() || st.runs[i]) st.runs[i] = { id, at: Date.now(), on: false }; });
+const go = () => { change(v => { st.runs[v.i] = { id: v.p.was.id, at: Date.now(), on: true, d: dayOf(v.i) }; }); track(true); };
+const arrive = key => change(v => { const i = Number(key[0]), id = key.slice(1); st.done[key] = Date.now(); if (i === today() || st.runs[i]) st.runs[i] = { id, at: Date.now(), on: false, d: dayOf(i) }; });
 const unmark = key => change(() => { const i = Number(key[0]); delete st.done[key]; if (st.runs[i]?.id === key.slice(1)) delete st.runs[i]; });
 function track(ask) {
   if (watch != null || !navigator.geolocation) return;
@@ -95,14 +101,14 @@ const NOW = () => {
   const w = p && weather(p.s, p.at);
   const sign = p ? `<button class="sign ${p.s.kind}" data-open="${p.key}"><div><div class="name ${p.s.short.length > 9 ? 'long' : ''}"><h1 class="big">${p.s.short}</h1>${ICON.arrow}</div>
     <dl><div><dt>${gps && moving ? 'Осталось' : 'Путь'}</dt><dd class="big">${dist(gps && moving ? roadKm(gps.at, p.s.at) : p.dist)}</dd></div><div><dt>Прибытие</dt><dd class="big">${clock(p.at, p.s.off)}</dd></div>${w ? `<div><dt>Дождь</dt><dd class="big">${w.p}%</dd></div>` : ''}</dl></div></button>`
-    : `<div class="sign road"><div><div class="name long"><h1 class="big">${i === 6 ? 'Ты дома' : 'День пройден'}</h1></div></div></div>`;
-  const act = !p ? (i < 6 ? `<button class="btn" data-day="${i + 1}">Посмотреть день ${i + 2}</button>` : '')
+    : `<div class="sign road"><div><div class="name long"><h1 class="big">${i === LAST ? 'Ты дома' : 'День пройден'}</h1></div></div></div>`;
+  const act = !p ? (i < LAST ? `<button class="btn" data-day="${i + 1}">Посмотреть день ${i + 2}</button>` : '')
     : moving ? `<button class="btn go big" data-arrive="${p.key}">${ICON.check}Я на месте</button><div class="two"><a class="btn" href="${nav(p.s)}" target="_blank" rel="noopener">Навигатор</a><button class="btn" data-undo>Отменить выезд</button></div>`
     : `<button class="btn go big" data-go>Едем</button>${st.hist.length ? '<button class="btn" data-undo>Отменить последнее</button>' : ''}`;
   const ahead = v.list.filter((x, k) => k >= v.n && v.n >= 0 && x.state !== 'skip');
   const all = ahead.length > 1 ? `<a class="btn" href="${navDay(ahead)}" target="_blank" rel="noopener" ${moving ? '' : 'data-go'}>${ahead.length > 4 ? 'Ближайшие 4 точки' : 'Весь день'} в навигатор</a>` : '';
   const rest = v.list.filter((x, k) => k > v.n && v.n >= 0);
-  return `<section class="hero">${img(ph, 960)}<header><div><p class="big">День ${i + 1} из 7</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][4]}</small></section>
+  return `<section class="hero">${img(ph, 960)}<header><div><p class="big">День ${i + 1} из ${DAYS.length}</p><p>${say(i, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><button class="round" data-info aria-label="О поездке">${ICON.info}</button></header><small>${PHOTOS[ph][4]}</small></section>
   <div class="wrap">${sign}${state ? `<p class="state">${state}</p>` : ''}${limitNote}
   <div class="act">${act}<div class="two"><button class="btn" data-tell>${ICON.voice}Расскажи</button><button class="btn" data-auto aria-pressed="${auto}">Сам: ${auto ? 'вкл' : 'выкл'}</button></div>${all}</div>
   ${changes.length ? `<div class="change"><b>План изменился</b><ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul></div>` : ''}
@@ -144,7 +150,7 @@ function openStop(key) {
   ${s.url ? `<a class="btn" href="${s.url[1]}" target="_blank" rel="noopener">${s.url[0]}</a>` : ''}
   ${swapTo ? `<button class="btn" data-swap="${key}">Заменить на ${swapTo.name}</button>` : ''}
   ${p.passed ? '' : `<button class="btn" data-off="${key}">${off ? 'Вернуть в маршрут' : 'Пропустить'}</button>`}</div>
-  ${s.jeep ? `<p><b>Джип на 1 января.</b> Обычно 700–750 тысяч рупий за машину, на праздник может быть дороже. Сообщение уже готово.</p><div class="jeep">${JEEPS.map(j => `<a class="btn" href="${wa(j[1])}?text=${encodeURIComponent(JEEP_MSG)}" target="_blank" rel="noopener">${j[0]}</a>`).join('')}</div>` : ''}</div>`;
+  ${s.jeep ? `<p><b>Джип на 29 декабря.</b> Обычно 700–750 тысяч рупий за машину, на праздник может быть дороже. Сообщение уже готово.</p><div class="jeep">${JEEPS.map(j => `<a class="btn" href="${wa(j[1])}?text=${encodeURIComponent(JEEP_MSG)}" target="_blank" rel="noopener">${j[0]}</a>`).join('')}</div>` : ''}</div>`;
   if (!$('#sheet').open) $('#sheet').showModal(); $('#sheet').scrollTop = 0;
 }
 function openInfo() {

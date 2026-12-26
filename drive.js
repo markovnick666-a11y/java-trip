@@ -1,11 +1,11 @@
 // Экран в пути: живая карта, приборы, музыка
 let ride = {}, fix = null, dmap = null, dpin = null, leg = null, legAt = 0, legBusy = false, follow = true, seen = {}, here = read('java-trip-here');
 const put = (q, html) => { const e = $(q); if (e && e._h !== html) { e._h = html; e.innerHTML = html; } };
-const inDrive = () => { const i = Math.min(6, Math.max(0, today())); return tab === 'now' && (view == null || view === i) && !!runOf(i)?.on && !!see(i).p; };
+const inDrive = () => { const i = Math.min(LAST, Math.max(0, today())); return tab === 'now' && (view == null || view === i) && !!runOf(i)?.on && !!see(i).p; };
 
 // ---------- Поездка по GPS
 function record(c, t) {
-  const i = Math.min(6, Math.max(0, today())), at = [c.latitude, c.longitude]; ride = logDay(tzDay(t));
+  const i = Math.min(LAST, Math.max(0, today())), at = [c.latitude, c.longitude]; ride = logDay(dayOf(i));
   const good = c.accuracy == null || c.accuracy < 60, dt = fix ? (t - fix.t) / 1000 : 0, d = fix ? km(fix.at, at) : 0;
   let v = c.speed != null && c.speed >= 0 ? c.speed * 3.6 : dt > 0 && dt < 30 ? d / dt * 3600 : 0;
   if (v < 2.5) v = 0;
@@ -86,7 +86,7 @@ function drive() {
   put('#dnote', (changes.length && Date.now() - drive.ct < 180000 ? `<div class="change"><b>План изменился</b><ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul></div>` : '') + (f ? '' : '<p class="state">Жду GPS. Если телефон спросит, разреши геопозицию: без неё нет скорости и высоты.</p>'));
   $('#darr').dataset.arrive = v.p.key; $('#dnav').href = nav(s);
   const au = $('#dauto'); au.setAttribute('aria-pressed', auto); put('#dauto', 'Сам: ' + (auto ? 'вкл' : 'выкл'));
-  const R = log.days[tzDay(Date.now())] || { km: 0, move: 0, max: 0, alts: [], top: null };
+  const R = log.days[dayOf(v.i)] || { km: 0, move: 0, max: 0, alts: [], top: null };
   const h = here.t && Date.now() - here.t < 108e5 ? Math.floor((Date.now() / 1000 - here.h0) / 3600) : -1, p0 = here.p?.[h], p1 = here.p?.[h + 2], up = p1 - p0;
   const light = Math.round((sun - Date.now()) / MIN);
   put('#tiles', tile('Высота', f?.alt != null ? Math.round(f.alt) : '–', ' м', spark(R.alts)) + tile('Курс', f ? Math.round(f.head) % 360 : '–', '°', f ? `<small>${sides[Math.round(f.head / 45) % 8]}</small>` : '') + tile('Проехал', R.km < 10 ? R.km.toFixed(1).replace('.', ',') : Math.round(R.km), ' км')

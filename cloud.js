@@ -37,7 +37,7 @@ function merge(notes, days) {
     log.gone = { ...notes.gone, ...log.gone };
     for (const n of notes.notes || []) { const o = log.notes.find(x => x.id === n.id); if (!o) { if (!log.gone[n.id]) { log.notes.push(n); touched = true; } } else if ((n.m || n.t) > (o.m || o.t)) { Object.assign(o, n); touched = true; } }
     const k = log.notes.length; log.notes = log.notes.filter(n => !log.gone[n.id]).sort((a, b) => a.t - b.t); if (k !== log.notes.length) touched = true;
-    if ((notes.stu || 0) > (st.u || 0)) { for (const x of ['done', 'off', 'swap', 'add', 'runs']) st[x] = notes.st?.[x] || {}; st.u = notes.stu; write(KEY, st); touched = true; }
+    if ((notes.planU || 0) > (st.u || 0)) { for (const x of ['done', 'off', 'swap', 'add', 'runs']) st[x] = notes.plan?.[x] || {}; st.u = notes.planU; write(KEY, st); touched = true; }
   }
   for (const [d, x] of days) if (x.km > (log.days[d]?.km ?? -1)) { log.days[d] = x; touched = true; }   // у кого больше километров, тот и прав
   if (touched) saveLog(); return touched;
@@ -48,7 +48,7 @@ async function sync() {
   try {
     const [n, l] = [await api('trip/notes'), await api('days?pageSize=100')];
     changed = merge(n && body(n), (l?.documents || []).map(x => { const s = x.fields.d.stringValue, d = x.name.split('/').pop(); cloud.sent[d] = s; return [d, JSON.parse(s)]; })); if (n) cloud.sent.notes = n.fields.d.stringValue;
-    const mine = JSON.stringify({ notes: log.notes, gone: log.gone || {}, st: { done: st.done, off: st.off, swap: st.swap, add: st.add, runs: st.runs }, stu: st.u || 0 });
+    const mine = JSON.stringify({ notes: log.notes, gone: log.gone || {}, plan: { done: st.done, off: st.off, swap: st.swap, add: st.add, runs: st.runs }, planU: st.u || 0 });
     if (mine !== cloud.sent.notes) { await api('trip/notes', mine); cloud.sent.notes = mine; }
     for (const [d, x] of Object.entries(log.days)) { if (!x.km) continue; const s = JSON.stringify(x); if (s !== cloud.sent[d]) { await api('days/' + d, s); cloud.sent[d] = s; } }
     cloud.state = 'ok'; cloud.at = Date.now();

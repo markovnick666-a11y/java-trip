@@ -117,7 +117,7 @@ function lookAround() {
 function paintHint() { const e = $('#hint'); e.innerHTML = hint ? `<button class="say" data-tale="${TALES.indexOf(hint)}">${ICON.voice}<span><small>Рядом</small><b>${hint.n}</b></span></button><button class="x" data-hush aria-label="Скрыть">${ICON.close}</button>` : ''; e.classList.toggle('on', !!hint); }
 function paintTalk() { const e = $('#talk'); e.innerHTML = talking ? `<span><small>Рассказываю</small><b></b></span><button data-more>Дальше</button><button data-stop>Стоп</button>` : ''; if (talking) e.querySelector('b').textContent = talking.title; e.classList.toggle('on', !!talking); }
 async function awake() {   // в пути экран не гаснет, иначе геопозиция и подсказки остановятся
-  const want = !document.hidden && !!see(Math.min(6, Math.max(0, today()))).run?.on;
+  const want = !document.hidden && !!see(Math.min(LAST, Math.max(0, today()))).run?.on;
   try { if (want && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } else if (!want && lock) lock.release(); } catch {}
 }
 document.addEventListener('visibilitychange', awake); setInterval(awake, 15000);

@@ -9,7 +9,7 @@ const dayList = (i, st) => { const out = [...DAYS[i].list]; for (const [id, befo
 const origin = i => i ? S[DAYS[i - 1].list.at(-1)].at : START_AT;
 // st: {add, off, swap, done, runs}. live: осталось минут до цели по GPS или null
 function plan(i, st, run, now, live) {
-  const day = DAYS[i], list = dayList(i, st), ref = run ? localDay(run.at, day.off) : FIRST_DAY + i;
+  const day = DAYS[i], list = dayList(i, st), ref = run ? run.d ?? localDay(run.at, day.off) : FIRST_DAY + i;
   const ms = (m, off) => ref * DAY + (m - off * 60) * MIN;
   const cut = run ? list.indexOf(run.id) : -1;
   let t = ms(day.go, day.off), from = { id: null, at: origin(i) }, first = true;
